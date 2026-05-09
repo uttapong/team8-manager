@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team8 Manager v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+    font-family: 'Plus Jakarta Sans', sans-serif; transition: background 0.4s; }
+  body.dark  { background: #06070F; }
+  body.light { background: #E8EDF5; }
+  .scr { height:100%; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; display:flex; flex-direction:column; }
+  .scr::-webkit-scrollbar { display:none; }
+  @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes fadeUp  { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin    { to{transform:rotate(360deg)} }
+  .fu { animation: fadeUp 0.2s ease-out; }
+</style>
+</head>
+<body class="light">
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useCallback } = React;
+
+/* ══════════════════════════════════════════════════════
+   THEME SYSTEM  — dark (default) + light
+══════════════════════════════════════════════════════ */
+const DARK = {
+  bgBody:'#06070F', bgBase:'#0D0F1A', bgSurface:'#151827', bgElevated:'#1E2235',
+  bgOverlay:'#252A3D', bgInput:'#181C2E', bgCard:'#1E2235',
+  accent:'#108AB1', accentGlow:'#4BAED4', accentAlpha:'rgba(16,138,177,0.15)', accentBorder:'rgba(16,138,177,0.35)',
+  indigo:'#6366F1', indigoGlow:'#818CF8', indigoAlpha:'rgba(99,102,241,0.15)', indigoBorder:'rgba(99,102,241,0.35)',
+  sport:'#FFD167', sportAlpha:'rgba(255,209,103,0.13)', sportBorder:'rgba(255,209,103,0.3)',
+  warm:'#F78C6A', warmAlpha:'rgba(247,140,106,0.13)',
+  teal:'#06D7A0', tealAlpha:'rgba(6,215,160,0.12)',
+  danger:'#F04770', dangerAlpha:'rgba(240,71,112,0.12)',
+  textPrimary:'#F0F4FF', textSecondary:'#8B92A5', textMuted:'#4A5168', textInverse:'#0D0F1A',
+  border:'#252A3D', borderStrong:'#353B52',
+  statusBarFg:'#F0F4FF', phoneShell:'#0D0F1A', phoneBorder:'#252A3D',
+  shadowPhone:'0 40px 120px rgba(0,0,0,0.9), 0 0 0 1px #252A3D',
+  navBg:'rgba(13,15,26,0.97)',
+};
+const LIGHT = {
+  bgBody:'#E8EDF5', bgBase:'#F5F7FB', bgSurface:'#FFFFFF', bgElevated:'#FFFFFF',
+  bgOverlay:'#F0F3F9', bgInput:'#F0F3F9', bgCard:'#FFFFFF',
+  accent:'#0284C7', accentGlow:'#0EA5E9', accentAlpha:'rgba(2,132,199,0.1)', accentBorder:'rgba(2,132,199,0.3)',
+  indigo:'#4F46E5', indigoGlow:'#6366F1', indigoAlpha:'rgba(79,70,229,0.08)', indigoBorder:'rgba(79,70,229,0.25)',
+  sport:'#D97706', sportAlpha:'rgba(217,119,6,0.08)', sportBorder:'rgba(217,119,6,0.25)',
+  warm:'#EA580C', warmAlpha:'rgba(234,88,12,0.08)',
+  teal:'#059669', tealAlpha:'rgba(5,150,105,0.08)',
+  danger:'#DC2626', dangerAlpha:'rgba(220,38,38,0.08)',
+  textPrimary:'#0F172A', textSecondary:'#475569', textMuted:'#94A3B8', textInverse:'#FFFFFF',
+  border:'#E2E8F0', borderStrong:'#CBD5E1',
+  statusBarFg:'#0F172A', phoneShell:'#FFFFFF', phoneBorder:'#E2E8F0',
+  shadowPhone:'0 24px 80px rgba(15,23,42,0.12), 0 0 0 1px #E2E8F0',
+  navBg:'rgba(255,255,255,0.97)',
+};
+
+/* Active theme (mutable ref updated by App) */
+let T = LIGHT;
+
+/* ══════════════════════════════════════════════════════
+   ICONS
+══════════════════════════════════════════════════════ */
+const IC = {
+  home:     <><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>,
+  users:    <><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></>,
+  shuffle:  <><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="4" y1="4" x2="9" y2="9"/></>,
+  grid:     <><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></>,
+  dollar:   <><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></>,
+  back:     <><path d="M19 12H5M12 5l-7 7 7 7"/></>,
+  plus:     <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+  check:    <polyline points="20 6 9 17 4 12"/>,
+  bell:     <><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></>,
+  edit:     <><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+  send:     <><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
+  location: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></>,
+  clock:    <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
+  line:     <><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M12 6C8.69 6 6 8.24 6 11c0 1.7.9 3.2 2.3 4.2l-.3 2.1 2.2-1.2C11 16.4 11.5 16.5 12 16.5c3.31 0 6-2.24 6-5s-2.69-5-6-5z" fill="currentColor" stroke="none"/></>,
+  phone:    <><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.63A2 2 0 012 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></>,
+  zap:      <><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></>,
+  qr:       <><rect x="3" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/><rect x="3" y="16" width="5" height="5"/><path d="M21 16h-3v3"/><path d="M21 21v.01"/><path d="M12 7v3"/><path d="M12 16v5"/><path d="M12 3v.01"/><path d="M7 12h3"/><path d="M16 12h-1"/></>,
+  alert:    <><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>,
+  flag:     <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></>,
+  refresh:  <><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></>,
+  settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></>,
+  trophy:   <><path d="M6 9H4.5a2.5 2.5 0 010-5H6"/><path d="M18 9h1.5a2.5 2.5 0 000-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0012 0V2z"/></>,
+  link:     <><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></>,
+  copy:     <><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></>,
+  sun:      <><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></>,
+  moon:     <><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></>,
+  share:    <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></>,
+  award:    <><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></>,
+  x:        <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+};
+const Icon = ({ name, size=22, color, strokeWidth=1.8 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color || T.textSecondary} strokeWidth={strokeWidth}
+    strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink:0 }}>
+    {IC[name]}
+  </svg>
+);
+
+/* ══════════════════════════════════════════════════════
+   SHARED ATOMS
+══════════════════════════════════════════════════════ */
+const StatusBar = ({ light }) => (
+  <div style={{ height:44, display:'flex', alignItems:'center', justifyContent:'space-between',
+    padding:'0 24px', flexShrink:0, position:'relative' }}>
+    <span style={{ fontSize:13, fontWeight:700, fontFamily:'Space Grotesk', color:T.textPrimary }}>9:41</span>
+    <div style={{ display:'flex', alignItems:'center', gap:6 }}>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill={T.textPrimary}>
+        <rect x="0" y="3" width="3" height="9" rx="1"/>
+        <rect x="4.5" y="2" width="3" height="10" rx="1"/>
+        <rect x="9" y="0" width="3" height="12" rx="1"/>
+        <rect x="13.5" y="1" width="3" height="11" rx="1" opacity=".35"/>
+      </svg>
+      <div style={{ width:25, height:12, border:`1.5px solid ${T.textPrimary}`, borderRadius:3, padding:1.5, display:'flex', alignItems:'center' }}>
+        <div style={{ width:'75%', height:'100%', background:T.textPrimary, borderRadius:1.5 }}></div>
+      </div>
+    </div>
+  </div>
+);
+
+const Avatar = ({ initials, gradient='135deg,#108AB1,#073A4B', size=40 }) => (
+  <div style={{ width:size, height:size, borderRadius:'50%', background:`linear-gradient(${gradient})`,
+    display:'flex', alignItems:'center', justifyContent:'center', color:'#fff',
+    fontWeight:700, fontSize:Math.round(size*0.34), fontFamily:'Space Grotesk', flexShrink:0 }}>
+    {initials}
+  </div>
+);
+
+const Badge = ({ label, variant='blue' }) => {
+  const V = {
+    blue:   { bg:T.accentAlpha,  color:T.accentGlow, border:T.accentBorder },
+    indigo: { bg:T.indigoAlpha,  color:T.indigoGlow, border:T.indigoBorder },
+    sport:  { bg:T.sportAlpha,   color:T.sport,      border:T.sportBorder },
+    amber:  { bg:T.warmAlpha,    color:T.warm,       border:'transparent' },
+    teal:   { bg:T.tealAlpha,    color:T.teal,       border:'transparent' },
+    danger: { bg:T.dangerAlpha,  color:T.danger,     border:'transparent' },
+    gray:   { bg:'rgba(148,163,184,0.15)', color:T.textMuted, border:'transparent' },
+    live:   { bg:T.danger, color:'#fff', border:'transparent' },
+    green:  { bg:'rgba(5,150,105,0.1)', color:T.teal, border:'transparent' },
+  };
+  const s = V[variant] || V.gray;
+  return (
+    <span style={{ display:'inline-flex', alignItems:'center', gap:4, padding:'3px 9px',
+      borderRadius:9999, fontSize:10, fontWeight:700, letterSpacing:'0.04em',
+      background:s.bg, color:s.color, border:`1px solid ${s.border}`, whiteSpace:'nowrap' }}>
+      {variant==='live' && <span style={{ width:5, height:5, borderRadius:'50%', background:'#fff', animation:'pulse 1s infinite', flexShrink:0 }}></span>}
+      {label}
+    </span>
+  );
+};
+
+const TopBar = ({ title, onBack, right }) => (
+  <div style={{ height:52, display:'flex', alignItems:'center', justifyContent:'space-between',
+    padding:'0 16px', position:'relative', flexShrink:0 }}>
+    {onBack
+      ? <button onClick={onBack} style={{ width:38, height:38, borderRadius:12, background:T.bgOverlay,
+          border:`1px solid ${T.border}`, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+          <Icon name="back" size={17} />
+        </button>
+      : <div style={{ width:38 }}></div>}
+    <span style={{ position:'absolute', left:'50%', transform:'translateX(-50%)',
+      fontFamily:'Space Grotesk', fontSize:15, fontWeight:700, color:T.textPrimary, whiteSpace:'nowrap' }}>
+      {title}
+    </span>
+    <div style={{ width:38, display:'flex', justifyContent:'flex-end' }}>{right}</div>
+  </div>
+);
+
+const BottomNav = ({ active, onTab }) => {
+  const tabs = [
+    { id:'dashboard', icon:'home',   label:'วันนี้' },
+    { id:'roster',    icon:'users',  label:'ลงชื่อ' },
+    { id:'match',     icon:'shuffle',label:'จัดคู่' },
+    { id:'courts',    icon:'grid',   label:'สนาม' },
+    { id:'payment',   icon:'dollar', label:'การเงิน' },
+  ];
+  return (
+    <div style={{ height:76, background:T.navBg, backdropFilter:'blur(20px)',
+      borderTop:`1px solid ${T.border}`, display:'flex', alignItems:'center',
+      justifyContent:'space-around', paddingBottom:8, flexShrink:0 }}>
+      {tabs.map(t => {
+        const on = t.id===active;
+        return (
+          <button key={t.id} onClick={() => onTab(t.id)}
+            style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:3,
+              padding:'6px 10px', background:'none', border:'none', cursor:'pointer' }}>
+            <div style={{ width:38, height:38, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center',
+              background:on?T.indigoAlpha:'transparent', transition:'all 0.15s' }}>
+              <Icon name={t.icon} size={20} color={on ? T.indigo : T.textMuted} strokeWidth={on?2.2:1.8} />
+            </div>
+            <span style={{ fontSize:9, fontWeight:on?700:500, color:on?T.indigo:T.textMuted }}>{t.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+const Card = ({ children, style={}, onClick }) => (
+  <div onClick={onClick} style={{ background:T.bgCard, border:`1px solid ${T.border}`,
+    borderRadius:16, padding:16, boxShadow:`0 1px 4px rgba(15,23,42,0.06)`, ...style }}>
+    {children}
+  </div>
+);
+
+/* ══════════════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════════════ */
+const PL = [
+  { id:1,  name:'สมชาย ใจดี',     nick:'สม',  init:'สม', elo:1842, level:'A', grad:'135deg,#0284C7,#0369A1', status:'checkin', paid:true,  pos:'D', games:4, wins:3 },
+  { id:2,  name:'อนันต์ มั่นคง',  nick:'อน',  init:'อน', elo:1780, level:'A', grad:'135deg,#EA580C,#C2410C', status:'checkin', paid:true,  pos:'S', games:3, wins:2 },
+  { id:3,  name:'พิชัย รักดี',    nick:'พช',  init:'พช', elo:1650, level:'B', grad:'135deg,#0891B2,#0E7490', status:'booked',  paid:false, pos:'D', games:2, wins:1 },
+  { id:4,  name:'กมล สุขใจ',      nick:'กม',  init:'กม', elo:1620, level:'B', grad:'135deg,#D97706,#B45309', status:'checkin', paid:true,  pos:'M', games:5, wins:3 },
+  { id:5,  name:'วิชัย ชนะเลิศ',  nick:'วช',  init:'วช', elo:1590, level:'B', grad:'135deg,#059669,#047857', status:'booked',  paid:false, pos:'S', games:3, wins:2 },
+  { id:6,  name:'ณัฐพล เก่งกีฬา', nick:'ณพ',  init:'ณพ', elo:1540, level:'C', grad:'135deg,#7C3AED,#6D28D9', status:'checkin', paid:false, pos:'D', games:4, wins:2 },
+  { id:7,  name:'ประยุทธ์ เร็วดี', nick:'ปย',  init:'ปย', elo:1510, level:'C', grad:'135deg,#4F46E5,#4338CA', status:'playing', paid:true,  pos:'D', games:3, wins:1 },
+  { id:8,  name:'สุรศักดิ์ แกร่ง', nick:'สร',  init:'สร', elo:1480, level:'C', grad:'135deg,#059669,#047857', status:'playing', paid:true,  pos:'S', games:3, wins:2 },
+  { id:9,  name:'มานพ ทำดี',      nick:'มน',  init:'มน', elo:1420, level:'C', grad:'135deg,#DC2626,#B91C1C', status:'booked',  paid:false, pos:'D', games:2, wins:0 },
+  { id:10, name:'ธนกร รวยแน่',    nick:'ธก',  init:'ธก', elo:1380, level:'D', grad:'135deg,#EA580C,#C2410C', status:'noshow',  paid:false, pos:'M', games:0, wins:0 },
+  { id:11, name:'ชาติชาย เอาชนะ', nick:'ชช',  init:'ชช', elo:1340, level:'D', grad:'135deg,#0891B2,#0E7490', status:'checkin', paid:false, pos:'D', games:4, wins:2 },
+  { id:12, name:'บุญมา ทนทาน',    nick:'บม',  init:'บม', elo:1290, level:'D', grad:'135deg,#7C3AED,#6D28D9', status:'playing', paid:true,  pos:'S', games:3, wins:1 },
+];
+
+const COURTS_INIT = [
+  { id:1, label:'คอร์ท 1', pIds:[7,8,11,null], startTime:'09:15', elapsed:18 },
+  { id:2, label:'คอร์ท 2', pIds:[2,4,1,6],     startTime:'09:20', elapsed:13 },
+  { id:3, label:'คอร์ท 3', pIds:[],             startTime:null,    elapsed:0  },
+  { id:4, label:'คอร์ท 4', pIds:[5,9,null,null],startTime:'09:25', elapsed:8  },
+];
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: LOGIN
+══════════════════════════════════════════════════════ */
+const LoginScreen = ({ onLogin }) => (
+  <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase }}>
+    <StatusBar />
+    <div style={{ flex:1, display:'flex', flexDirection:'column', alignItems:'center',
+      justifyContent:'center', padding:'0 32px', textAlign:'center' }}>
+      <div style={{ width:80, height:80, background:`linear-gradient(135deg,${T.indigo},${T.indigoGlow})`,
+        borderRadius:24, display:'flex', alignItems:'center', justifyContent:'center',
+        marginBottom:24, boxShadow:`0 8px 32px ${T.indigoAlpha}` }}>
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+          <circle cx="22" cy="22" r="15" stroke="#fff" strokeWidth="2"/>
+          <path d="M14 28 L22 10 L30 28" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+          <line x1="16.5" y1="21.5" x2="27.5" y2="21.5" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"/>
+          <path d="M18 36 L26 36 M22 36 L22 40" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+      </div>
+      <div style={{ fontFamily:'Space Grotesk', fontSize:11, fontWeight:700, color:T.indigo,
+        letterSpacing:'0.18em', textTransform:'uppercase', marginBottom:4 }}>TEAM8 FOR</div>
+      <div style={{ fontFamily:'Space Grotesk', fontSize:38, fontWeight:800, color:T.textPrimary,
+        letterSpacing:'-0.04em', marginBottom:10 }}>Manager</div>
+      <div style={{ fontSize:14, color:T.textSecondary, lineHeight:1.75 }}>
+        จัดก๊วนแบด · จัดคู่ด้วย AI<br/>ลงทะเบียน · แจ้งเตือน LINE OA
+      </div>
+    </div>
+    <div style={{ padding:'0 24px 48px', display:'flex', flexDirection:'column', gap:12 }}>
+      <button onClick={onLogin}
+        style={{ height:52, background:'#06C755', border:'none', borderRadius:14,
+          display:'flex', alignItems:'center', justifyContent:'center', gap:10, cursor:'pointer',
+          fontFamily:'Plus Jakarta Sans', fontSize:15, fontWeight:700, color:'#fff',
+          boxShadow:'0 4px 16px rgba(6,199,85,0.35)' }}>
+        <Icon name="line" size={20} color="#fff" />เข้าสู่ระบบด้วย LINE
+      </button>
+      <button onClick={onLogin}
+        style={{ height:52, background:T.bgOverlay, border:`1px solid ${T.border}`,
+          borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center',
+          gap:10, cursor:'pointer', fontSize:15, fontWeight:600, color:T.textSecondary }}>
+        <Icon name="phone" size={19} />เข้าสู่ระบบด้วยเบอร์โทร
+      </button>
+    </div>
+  </div>
+);
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: DASHBOARD (Live session)
+══════════════════════════════════════════════════════ */
+const DashboardScreen = ({ goTab }) => {
+  const [toast, setToast] = useState(false);
+  const total = PL.length;
+  const checkedIn = PL.filter(p=>p.status==='checkin').length;
+  const playing   = PL.filter(p=>p.status==='playing').length;
+  const booked    = PL.filter(p=>p.status==='booked').length;
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <div style={{ padding:'2px 20px 12px', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
+        <div>
+          <div style={{ fontSize:11, color:T.textMuted, marginBottom:2, fontWeight:500 }}>อาทิตย์ 27 เมษายน 2568</div>
+          <div style={{ fontFamily:'Space Grotesk', fontSize:19, fontWeight:700, color:T.textPrimary, letterSpacing:'-0.02em' }}>
+            ก๊วนแบด Thunder Shuttle
+          </div>
+        </div>
+        <div style={{ display:'flex', gap:8 }}>
+          <button onClick={() => goTab('qrlink')}
+            style={{ width:38, height:38, borderRadius:12, background:T.indigoAlpha, border:`1px solid ${T.indigoBorder}`,
+              display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+            <Icon name="qr" size={17} color={T.indigo} />
+          </button>
+          <button style={{ width:38, height:38, borderRadius:12, background:T.bgElevated, border:`1px solid ${T.border}`,
+            display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', position:'relative' }}>
+            <Icon name="bell" size={17} />
+            <div style={{ position:'absolute', top:8, right:8, width:7, height:7, borderRadius:'50%',
+              background:T.danger, border:`2px solid ${T.bgBase}` }}></div>
+          </button>
+        </div>
+      </div>
+
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 96px' }}>
+        {/* Live session hero */}
+        <div style={{ background:`linear-gradient(135deg,${T.indigo},${T.indigoGlow})`,
+          borderRadius:20, padding:20, marginBottom:14, color:'#fff',
+          boxShadow:`0 8px 32px ${T.indigoAlpha}` }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:14 }}>
+            <div>
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
+                <span style={{ display:'inline-flex', alignItems:'center', gap:5, padding:'3px 10px', borderRadius:9999,
+                  background:'rgba(255,255,255,0.2)', fontSize:10, fontWeight:700, letterSpacing:'0.04em' }}>
+                  <span style={{ width:6, height:6, borderRadius:'50%', background:'#fff', animation:'pulse 1s infinite', flexShrink:0 }}></span>
+                  LIVE
+                </span>
+                <span style={{ fontSize:11, color:'rgba(255,255,255,0.7)' }}>กำลังดำเนิน</span>
+              </div>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:26, fontWeight:800, letterSpacing:'-0.03em' }}>09:00 – 12:00</div>
+              <div style={{ fontSize:12, color:'rgba(255,255,255,0.7)', marginTop:3, display:'flex', alignItems:'center', gap:4 }}>
+                <Icon name="location" size={11} color="rgba(255,255,255,0.7)" />สนามกีฬาลาดพร้าว · 4 คอร์ท
+              </div>
+            </div>
+            <div style={{ textAlign:'right' }}>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:34, fontWeight:800, lineHeight:1 }}>{total}</div>
+              <div style={{ fontSize:10, color:'rgba(255,255,255,0.6)', marginTop:2 }}>/ 16 คน</div>
+            </div>
+          </div>
+          <div style={{ height:5, background:'rgba(255,255,255,0.2)', borderRadius:9999, marginBottom:12, overflow:'hidden' }}>
+            <div style={{ height:'100%', width:`${(total/16)*100}%`, background:'#fff', borderRadius:9999 }}></div>
+          </div>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:8 }}>
+            {[['ลงทะเบียน',booked,'rgba(255,255,255,0.7)'],
+              ['เช็คอิน',checkedIn,'#fff'],
+              ['เล่นอยู่',playing,'#FFD167'],
+              ['Waitlist','2','rgba(255,255,255,0.55)']].map(([l,n,c])=>(
+              <div key={l} style={{ background:'rgba(255,255,255,0.15)', borderRadius:10, padding:'8px 0', textAlign:'center' }}>
+                <div style={{ fontFamily:'Space Grotesk', fontSize:20, fontWeight:700, color:c }}>{n}</div>
+                <div style={{ fontSize:9, color:'rgba(255,255,255,0.55)', marginTop:1 }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Quick actions */}
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:14 }}>
+          {[
+            { icon:'shuffle', label:'จัดคู่ AI',    color:T.indigo,  tab:'match' },
+            { icon:'qr',      label:'QR ลงทะเบียน', color:T.accent,  tab:'qrlink' },
+            { icon:'grid',    label:'สนาม Real-time',color:T.teal,    tab:'courts' },
+            { icon:'dollar',  label:'ติดตามชำระ',   color:T.warm,    tab:'payment' },
+          ].map(({ icon, label, color, tab }) => (
+            <button key={label} onClick={() => goTab(tab)}
+              style={{ height:52, background:T.bgCard, border:`1px solid ${T.border}`,
+                borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center',
+                gap:8, cursor:'pointer', color, fontWeight:600, fontSize:13,
+                boxShadow:'0 1px 3px rgba(15,23,42,0.06)' }}>
+              <Icon name={icon} size={17} color={color} />{label}
+            </button>
+          ))}
+        </div>
+
+        {/* AI Insights */}
+        <Card style={{ marginBottom:14 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
+            <div style={{ width:28, height:28, borderRadius:8, background:T.sportAlpha,
+              display:'flex', alignItems:'center', justifyContent:'center' }}>
+              <Icon name="zap" size={14} color={T.sport} />
+            </div>
+            <span style={{ fontSize:13, fontWeight:700, color:T.textPrimary }}>AI Insights</span>
+            <span style={{ fontSize:11, color:T.textMuted, marginLeft:'auto' }}>ล่าสุด 09:38</span>
+          </div>
+          {[
+            { icon:'alert', color:T.warm,   text:'คอร์ท 3 ว่างมา 12 นาที — แนะนำจัดคู่ถัดไปได้เลย' },
+            { icon:'flag',  color:T.danger, text:'ธนกร รวยแน่ ไม่มาโดยไม่แจ้ง (no-show ครั้งที่ 2)' },
+            { icon:'check', color:T.teal,   text:'ลูกขนไก่ใช้ไป 9/12 ลูก — ยังอยู่ในงบ' },
+          ].map(({ icon, color, text }, i) => (
+            <div key={i} style={{ display:'flex', alignItems:'flex-start', gap:10, marginBottom:i<2?10:0 }}>
+              <div style={{ width:26, height:26, borderRadius:8, background: color===T.warm?T.warmAlpha:color===T.danger?T.dangerAlpha:T.tealAlpha,
+                display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                <Icon name={icon} size={13} color={color} />
+              </div>
+              <span style={{ fontSize:12, color:T.textSecondary, lineHeight:1.6, paddingTop:4 }}>{text}</span>
+            </div>
+          ))}
+        </Card>
+
+        {/* Recent */}
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
+          <span style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary }}>กิจกรรมล่าสุด</span>
+          <button onClick={() => goTab('postsession')}
+            style={{ fontSize:11, color:T.indigo, fontWeight:600, background:'none', border:'none', cursor:'pointer' }}>
+            สรุป session →
+          </button>
+        </div>
+        {[
+          { name:'สมชาย ใจดี',     action:'เช็คอินแล้ว', time:'09:38', color:T.teal,  grad:'135deg,#0284C7,#0369A1' },
+          { name:'ชาติชาย เอาชนะ', action:'เช็คอินแล้ว', time:'09:35', color:T.teal,  grad:'135deg,#0891B2,#0E7490' },
+          { name:'ธนกร รวยแน่',    action:'No-show',     time:'09:00', color:T.danger,grad:'135deg,#EA580C,#C2410C' },
+        ].map((a, i) => (
+          <Card key={i} style={{ marginBottom:8, padding:'10px 14px' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+              <Avatar initials={a.name.slice(0,2)} size={34} gradient={a.grad} />
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:T.textPrimary }}>{a.name}</div>
+                <div style={{ fontSize:11, color:a.color }}>{a.action}</div>
+              </div>
+              <span style={{ fontSize:11, color:T.textMuted, fontFamily:'JetBrains Mono' }}>{a.time}</span>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* FAB */}
+      <div style={{ position:'absolute', bottom:88, right:16, zIndex:10 }}>
+        <button onClick={() => goTab('postsession')}
+          style={{ height:46, paddingInline:18, borderRadius:23, background:T.indigo, border:'none', cursor:'pointer',
+            display:'flex', alignItems:'center', gap:8, color:'#fff',
+            fontWeight:700, fontSize:13, boxShadow:`0 4px 20px ${T.indigoAlpha}` }}>
+          <Icon name="trophy" size={16} color="#fff" />จบเซสชัน
+        </button>
+      </div>
+
+      {toast && (
+        <div className="fu" style={{ position:'absolute', top:56, left:16, right:16,
+          background:T.tealAlpha, border:`1px solid ${T.teal}`, borderRadius:12,
+          padding:'12px 16px', display:'flex', alignItems:'center', gap:10, zIndex:300 }}>
+          <Icon name="check" size={15} color={T.teal} />
+          <span style={{ fontSize:13, color:T.teal, fontWeight:600 }}>เผยแพร่สำเร็จ</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: PRE-SESSION
+══════════════════════════════════════════════════════ */
+const PreSessionScreen = ({ goTab }) => {
+  const [secs, setSecs] = useState(5*3600+23*60+41);
+  useEffect(() => {
+    const t = setInterval(() => setSecs(s => Math.max(0,s-1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const pad = n => String(n).padStart(2,'0');
+  const hh = Math.floor(secs/3600), mm = Math.floor((secs%3600)/60), ss = secs%60;
+
+  const registrants = [
+    { init:'สม', grad:'135deg,#0284C7,#0369A1', name:'สมชาย ใจดี',     level:'A', paid:true  },
+    { init:'อน', grad:'135deg,#EA580C,#C2410C', name:'อนันต์ มั่นคง',  level:'A', paid:true  },
+    { init:'กม', grad:'135deg,#D97706,#B45309', name:'กมล สุขใจ',      level:'B', paid:false },
+    { init:'พช', grad:'135deg,#0891B2,#0E7490', name:'พิชัย รักดี',    level:'B', paid:false },
+    { init:'ณพ', grad:'135deg,#7C3AED,#6D28D9', name:'ณัฐพล เก่งกีฬา', level:'C', paid:false },
+    { init:'วช', grad:'135deg,#059669,#047857', name:'วิชัย ชนะเลิศ',  level:'B', paid:true  },
+    { init:'ปย', grad:'135deg,#4F46E5,#4338CA', name:'ประยุทธ์ เร็วดี', level:'C', paid:false },
+    { init:'สร', grad:'135deg,#059669,#047857', name:'สุรศักดิ์ แกร่ง', level:'C', paid:true  },
+    { init:'มน', grad:'135deg,#DC2626,#B91C1C', name:'มานพ ทำดี',      level:'C', paid:false },
+  ];
+  const cap = 16, paidCount = registrants.filter(r=>r.paid).length;
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <div style={{ padding:'2px 20px 12px', display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
+        <div>
+          <div style={{ fontSize:11, color:T.textMuted, marginBottom:2, fontWeight:500 }}>เสาร์ 3 พฤษภาคม 2568</div>
+          <div style={{ fontFamily:'Space Grotesk', fontSize:19, fontWeight:700, color:T.textPrimary }}>ก๊วนแบด Thunder Shuttle</div>
+        </div>
+        <button onClick={() => goTab('sessions')}
+          style={{ width:38, height:38, borderRadius:12, background:T.bgOverlay, border:`1px solid ${T.border}`,
+            display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+          <Icon name="settings" size={17} />
+        </button>
+      </div>
+
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 96px' }}>
+        {/* Upcoming card */}
+        <div style={{ background:`linear-gradient(150deg,${T.indigo} 0%,#818CF8 100%)`,
+          borderRadius:20, padding:20, marginBottom:14, color:'#fff',
+          boxShadow:`0 8px 32px ${T.indigoAlpha}` }}>
+          <div style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'4px 12px',
+            borderRadius:9999, background:'rgba(255,255,255,0.18)', marginBottom:14 }}>
+            <div style={{ width:6, height:6, borderRadius:'50%', background:'#fff', animation:'pulse 2s infinite' }}></div>
+            <span style={{ fontSize:9, fontWeight:700, letterSpacing:'0.08em' }}>SCHEDULED · AUTO-START</span>
+          </div>
+          <div style={{ fontFamily:'Space Grotesk', fontSize:28, fontWeight:800, letterSpacing:'-0.03em', marginBottom:3 }}>
+            16:00 – 24:00
+          </div>
+          <div style={{ fontSize:12, color:'rgba(255,255,255,0.7)', marginBottom:20, display:'flex', alignItems:'center', gap:4 }}>
+            <Icon name="location" size={11} color="rgba(255,255,255,0.7)" />สนามกีฬาลาดพร้าว · 4 คอร์ท
+          </div>
+
+          {/* Countdown */}
+          <div style={{ fontSize:9, fontWeight:700, letterSpacing:'0.1em', color:'rgba(255,255,255,0.6)',
+            textTransform:'uppercase', marginBottom:10 }}>เริ่มใน</div>
+          <div style={{ display:'flex', gap:10, marginBottom:18 }}>
+            {[[pad(hh),'ชั่วโมง'],[pad(mm),'นาที'],[pad(ss),'วินาที']].map(([n,l])=>(
+              <div key={l} style={{ flex:1, background:'rgba(255,255,255,0.15)', borderRadius:14,
+                padding:'12px 0', textAlign:'center', backdropFilter:'blur(8px)' }}>
+                <div style={{ fontFamily:'JetBrains Mono', fontSize:30, fontWeight:700, lineHeight:1 }}>{n}</div>
+                <div style={{ fontSize:9, color:'rgba(255,255,255,0.6)', marginTop:4 }}>{l}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ height:5, background:'rgba(255,255,255,0.2)', borderRadius:9999, marginBottom:6, overflow:'hidden' }}>
+            <div style={{ height:'100%', width:`${(registrants.length/cap)*100}%`, background:'#fff', borderRadius:9999 }}></div>
+          </div>
+          <div style={{ display:'flex', justifyContent:'space-between', fontSize:11 }}>
+            <span style={{ color:'rgba(255,255,255,0.8)' }}>{registrants.length}/{cap} ลงทะเบียน</span>
+            <span style={{ color:'rgba(255,255,255,0.55)' }}>ว่างอีก {cap-registrants.length} ที่</span>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:16 }}>
+          <button onClick={() => goTab('qrlink')}
+            style={{ height:50, background:T.indigoAlpha, border:`1px solid ${T.indigoBorder}`,
+              borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+              color:T.indigo, fontSize:13, fontWeight:600, cursor:'pointer' }}>
+            <Icon name="qr" size={16} color={T.indigo} />QR ลงทะเบียน
+          </button>
+          <button style={{ height:50, background:'rgba(6,199,85,0.1)', border:'1px solid rgba(6,199,85,0.25)',
+            borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+            color:'#059669', fontSize:13, fontWeight:600, cursor:'pointer' }}>
+            <Icon name="send" size={16} color="#059669" />แจ้งเตือน LINE
+          </button>
+        </div>
+
+        {/* Registrant list */}
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
+          <span style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary }}>
+            ผู้ลงทะเบียน ({registrants.length})
+          </span>
+          <span style={{ fontSize:11, color:T.teal, fontWeight:600 }}>มัดจำแล้ว {paidCount}/{registrants.length}</span>
+        </div>
+        {registrants.map((r,i) => (
+          <Card key={i} style={{ marginBottom:8, padding:'10px 14px' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+              <Avatar initials={r.init} gradient={r.grad} size={36} />
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:T.textPrimary, display:'flex', alignItems:'center', gap:6 }}>
+                  {r.name}
+                  <span style={{ fontSize:9, fontWeight:700, padding:'2px 5px', borderRadius:4,
+                    background:T.sportAlpha, color:T.sport }}>{r.level}</span>
+                </div>
+                <div style={{ fontSize:11, color:r.paid?T.teal:T.textMuted, marginTop:1 }}>
+                  {r.paid?'✓ มัดจำแล้ว':'ยังไม่ชำระมัดจำ'}
+                </div>
+              </div>
+              {!r.paid && <span style={{ fontSize:11, color:T.warm, fontWeight:600, cursor:'pointer' }}>ทวง</span>}
+            </div>
+          </Card>
+        ))}
+        <Card style={{ padding:12, display:'flex', alignItems:'center', gap:10, marginTop:4 }}>
+          <Icon name="clock" size={15} color={T.warm} />
+          <span style={{ fontSize:12, color:T.textSecondary }}>
+            <strong style={{ color:T.warm }}>3 คน</strong> อยู่ใน Waitlist
+          </span>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: QR / REGISTRATION LINK
+══════════════════════════════════════════════════════ */
+const QRLinkScreen = ({ goBack }) => {
+  const [copied, setCopied] = useState(false);
+  const link = 'team8.app/join/thunder-shuttle-0503';
+
+  const handleCopy = () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="ลงทะเบียนเซสชัน" onBack={goBack} />
+
+      <div style={{ flex:1, overflowY:'auto', padding:'0 20px 32px' }}>
+        {/* Session info strip */}
+        <div style={{ background:T.indigoAlpha, border:`1px solid ${T.indigoBorder}`,
+          borderRadius:14, padding:'12px 16px', marginBottom:20,
+          display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:14, fontWeight:700, color:T.indigo }}>
+              ก๊วนแบด Thunder Shuttle
+            </div>
+            <div style={{ fontSize:12, color:T.textSecondary, marginTop:2 }}>
+              เสาร์ 3 พ.ค. · 16:00 – 24:00 · ลาดพร้าว
+            </div>
+          </div>
+          <Badge label="9/16" variant="indigo" />
+        </div>
+
+        {/* QR Code */}
+        <Card style={{ padding:28, textAlign:'center', marginBottom:16 }}>
+          <div style={{ fontSize:11, fontWeight:600, color:T.textMuted, textTransform:'uppercase',
+            letterSpacing:'0.08em', marginBottom:16 }}>สแกน QR เพื่อลงทะเบียน</div>
+          {/* QR visual */}
+          <div style={{ width:200, height:200, margin:'0 auto 16px',
+            background:'#fff', borderRadius:16, padding:14,
+            boxShadow:`0 4px 20px rgba(79,70,229,0.12)`,
+            border:`2px solid ${T.indigoBorder}`, display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <svg width="172" height="172" viewBox="0 0 172 172">
+              {/* Corner squares */}
+              {[[0,0],[108,0],[0,108]].map(([x,y],k)=>(
+                <g key={k}>
+                  <rect x={x} y={y} width={52} height={52} fill={T.indigo} rx="5"/>
+                  <rect x={x+7} y={y+7} width={38} height={38} fill="#fff" rx="3"/>
+                  <rect x={x+14} y={y+14} width={24} height={24} fill={T.indigo} rx="2"/>
+                </g>
+              ))}
+              {/* Center logo */}
+              <rect x="72" y="72" width="28" height="28" rx="7" fill={T.indigo}/>
+              <path d="M80 87 L86 74 L92 87" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+              <line x1="81.5" y1="83.5" x2="90.5" y2="83.5" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+              {/* Dot pattern */}
+              {[64,72,80,88,96,104,112,120,128,136,144,152,160].map((x,xi)=>
+                [64,72,80,88,96,104,112,120,128,136,144,152,160].map((y,yi)=>{
+                  const inCorner = (x<64&&y<64)||(x>108&&y<64)||(x<64&&y>108)||(x>=72&&x<=96&&y>=72&&y<=96);
+                  if(inCorner) return null;
+                  if((xi*3+yi*7+xi*yi)%5===0) return <rect key={`${x}${y}`} x={x} y={y} width={6} height={6} fill={T.indigo} rx="1" opacity="0.6"/>;
+                  return null;
+                })
+              )}
+            </svg>
+          </div>
+          <div style={{ fontFamily:'JetBrains Mono', fontSize:12, color:T.textSecondary,
+            background:T.bgOverlay, borderRadius:8, padding:'8px 12px', marginBottom:14,
+            wordBreak:'break-all' }}>{link}</div>
+          <button onClick={handleCopy}
+            style={{ width:'100%', height:46, borderRadius:12, cursor:'pointer', fontWeight:700, fontSize:14,
+              background:copied?T.tealAlpha:T.indigoAlpha,
+              border:`1px solid ${copied?T.teal:T.indigoBorder}`,
+              color:copied?T.teal:T.indigo,
+              display:'flex', alignItems:'center', justifyContent:'center', gap:8, transition:'all 0.2s' }}>
+            <Icon name={copied?'check':'copy'} size={16} color={copied?T.teal:T.indigo} />
+            {copied ? 'คัดลอกแล้ว!' : 'คัดลอกลิงก์'}
+          </button>
+        </Card>
+
+        {/* Share options */}
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:16 }}>
+          {[
+            { icon:'line',  label:'ส่งผ่าน LINE',     color:'#059669', bg:'rgba(5,150,105,0.08)', border:'rgba(5,150,105,0.2)' },
+            { icon:'share', label:'แชร์ลิงก์',        color:T.accent,  bg:T.accentAlpha,         border:T.accentBorder },
+          ].map(({ icon, label, color, bg, border }) => (
+            <button key={label}
+              style={{ height:50, background:bg, border:`1px solid ${border}`,
+                borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center',
+                gap:8, color, fontSize:13, fontWeight:600, cursor:'pointer' }}>
+              <Icon name={icon} size={16} color={color} />{label}
+            </button>
+          ))}
+        </div>
+
+        {/* Deadline + rules */}
+        <Card style={{ padding:14 }}>
+          <div style={{ fontSize:12, fontWeight:700, color:T.textPrimary, marginBottom:10 }}>รายละเอียดเซสชัน</div>
+          {[
+            ['รับสูงสุด', '16 คน'],
+            ['ค่าสนาม/คน', '฿120'],
+            ['กำหนดลงทะเบียน', 'ศุกร์ 2 พ.ค. 20:00'],
+            ['มัดจำ', 'ไม่จำเป็น'],
+          ].map(([l,v]) => (
+            <div key={l} style={{ display:'flex', justifyContent:'space-between', marginBottom:7 }}>
+              <span style={{ fontSize:12, color:T.textSecondary }}>{l}</span>
+              <span style={{ fontSize:12, fontWeight:600, color:T.textPrimary }}>{v}</span>
+            </div>
+          ))}
+          <div style={{ height:1, background:T.border, margin:'8px 0' }}></div>
+          <div style={{ fontSize:11, color:T.textMuted, lineHeight:1.7 }}>
+            ผู้เล่นสแกน QR หรือเปิดลิงก์ → กดลงทะเบียน → ได้รับแจ้งเตือน LINE อัตโนมัติ
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: POST-SESSION SUMMARY
+══════════════════════════════════════════════════════ */
+const PostSessionScreen = ({ goBack, goTab }) => {
+  const [payPlayers, setPayPlayers] = useState(PL.map(p => ({ ...p, shuttles:[1,0,2,1,0,2,1,0,1,0,2,1][p.id-1]||0 })));
+  const [tab, setTab] = useState('summary');
+  const COST = 120;
+
+  const markPaid = id => setPayPlayers(ps => ps.map(p => p.id===id ? {...p, paid:true} : p));
+  const totalGames = PL.reduce((a,p)=>a+p.games,0)/2;
+  const paidCount = payPlayers.filter(p=>p.paid).length;
+  const unpaidCount = payPlayers.filter(p=>!p.paid).length;
+  const paidAmt = paidCount * COST;
+  const totalAmt = payPlayers.length * COST;
+
+  // MVP: most wins
+  const mvp = [...PL].sort((a,b) => b.wins - a.wins)[0];
+  // Most games played
+  const mostActive = [...PL].sort((a,b) => b.games - a.games)[0];
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="สรุป Session" onBack={goBack} right={
+        <button style={{ padding:'5px 12px', borderRadius:8, background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, color:T.indigo, fontSize:11, fontWeight:700, cursor:'pointer' }}>
+          บันทึก
+        </button>
+      } />
+
+      {/* Sub tabs */}
+      <div style={{ display:'flex', gap:0, margin:'0 16px 14px', background:T.bgOverlay, borderRadius:12, padding:3, flexShrink:0 }}>
+        {[['summary','สรุปรวม'],['payment','ชำระเงิน'],['stats','สถิติ']].map(([id,label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            style={{ flex:1, height:34, borderRadius:10, border:'none', cursor:'pointer',
+              fontSize:12, fontWeight:600, transition:'all 0.15s',
+              background:tab===id?T.indigo:'transparent',
+              color:tab===id?'#fff':T.textSecondary,
+              boxShadow:tab===id?`0 2px 8px ${T.indigoAlpha}`:'none' }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 24px' }}>
+        {tab==='summary' && (
+          <>
+            {/* Session done banner */}
+            <div style={{ background:`linear-gradient(135deg,${T.indigo},#818CF8)`,
+              borderRadius:20, padding:20, marginBottom:14, color:'#fff',
+              boxShadow:`0 8px 24px ${T.indigoAlpha}` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:14 }}>
+                <div style={{ width:40, height:40, borderRadius:12, background:'rgba(255,255,255,0.2)',
+                  display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <Icon name="check" size={22} color="#fff" strokeWidth={2.5} />
+                </div>
+                <div>
+                  <div style={{ fontFamily:'Space Grotesk', fontSize:17, fontWeight:800 }}>เซสชันเสร็จสิ้น</div>
+                  <div style={{ fontSize:11, color:'rgba(255,255,255,0.7)' }}>อาทิตย์ 27 เมษายน · 09:00 – 12:00</div>
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:8 }}>
+                {[[PL.length,'ผู้เล่น'],[Math.round(totalGames),'เกม'],['3','ชั่วโมง'],['฿'+paidAmt,'รับแล้ว']].map(([n,l])=>(
+                  <div key={l} style={{ background:'rgba(255,255,255,0.15)', borderRadius:10, padding:'10px 0', textAlign:'center' }}>
+                    <div style={{ fontFamily:'Space Grotesk', fontSize:18, fontWeight:700 }}>{n}</div>
+                    <div style={{ fontSize:9, color:'rgba(255,255,255,0.6)', marginTop:2 }}>{l}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Awards */}
+            <Card style={{ marginBottom:14 }}>
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:14 }}>
+                <Icon name="award" size={16} color={T.sport} />
+                <span style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary }}>รางวัลประจำเซสชัน</span>
+              </div>
+              {[
+                { label:'MVP', desc:'ชนะมากที่สุด', player:mvp, val:`${mvp.wins}/${mvp.games} เกม`, color:T.sport },
+                { label:'Most Active', desc:'เล่นมากที่สุด', player:mostActive, val:`${mostActive.games} เกม`, color:T.teal },
+              ].map(({ label, desc, player, val, color }) => (
+                <div key={label} style={{ display:'flex', alignItems:'center', gap:12, marginBottom:10,
+                  background:T.bgOverlay, borderRadius:12, padding:'10px 12px' }}>
+                  <div style={{ width:36, height:36, borderRadius:10,
+                    background:color===T.sport?T.sportAlpha:T.tealAlpha,
+                    display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                    <Icon name="award" size={18} color={color} />
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:10, fontWeight:700, color, textTransform:'uppercase', letterSpacing:'0.05em' }}>{label}</div>
+                    <div style={{ fontSize:13, fontWeight:600, color:T.textPrimary }}>{player.name}</div>
+                    <div style={{ fontSize:11, color:T.textSecondary }}>{desc} · {val}</div>
+                  </div>
+                  <Avatar initials={player.init} gradient={player.grad} size={38} />
+                </div>
+              ))}
+            </Card>
+
+            {/* No-show flag */}
+            <Card style={{ marginBottom:14, padding:'12px 14px', background:T.dangerAlpha, border:`1px solid ${T.danger}33` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                <Icon name="flag" size={15} color={T.danger} />
+                <div>
+                  <div style={{ fontSize:12, fontWeight:700, color:T.danger }}>No-show บันทึกแล้ว</div>
+                  <div style={{ fontSize:11, color:T.textSecondary }}>ธนกร รวยแน่ — ไม่มาโดยไม่แจ้ง (ครั้งที่ 2)</div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Next session */}
+            <Card>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                <div>
+                  <div style={{ fontSize:12, color:T.textMuted, fontWeight:500, marginBottom:3 }}>เซสชันถัดไป</div>
+                  <div style={{ fontFamily:'Space Grotesk', fontSize:14, fontWeight:700, color:T.textPrimary }}>เสาร์ 3 พ.ค. · 16:00 – 24:00</div>
+                  <div style={{ fontSize:12, color:T.textSecondary, marginTop:2 }}>9 / 16 ลงทะเบียนแล้ว</div>
+                </div>
+                <button onClick={() => goTab('presession')}
+                  style={{ padding:'8px 14px', borderRadius:10, background:T.indigoAlpha,
+                    border:`1px solid ${T.indigoBorder}`, color:T.indigo, fontSize:12, fontWeight:600, cursor:'pointer' }}>
+                  ดูเซสชัน →
+                </button>
+              </div>
+            </Card>
+          </>
+        )}
+
+        {tab==='payment' && (
+          <>
+            {/* Progress card */}
+            <div style={{ background:`linear-gradient(135deg,${T.teal},#34D399)`,
+              borderRadius:18, padding:18, marginBottom:14, color:'#fff' }}>
+              <div style={{ fontSize:10, color:'rgba(255,255,255,0.7)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>ยอดรวม</div>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:30, fontWeight:800, marginBottom:4 }}>
+                ฿{paidAmt.toLocaleString()}
+                <span style={{ fontSize:15, color:'rgba(255,255,255,0.6)', fontWeight:500 }}> / ฿{totalAmt.toLocaleString()}</span>
+              </div>
+              <div style={{ height:6, background:'rgba(255,255,255,0.2)', borderRadius:9999, overflow:'hidden', marginBottom:6 }}>
+                <div style={{ height:'100%', width:`${(paidAmt/totalAmt)*100}%`, background:'#fff', borderRadius:9999, transition:'width 0.4s' }}></div>
+              </div>
+              <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, color:'rgba(255,255,255,0.75)' }}>
+                <span>{paidCount} คน ชำระแล้ว</span>
+                {unpaidCount>0 && <span style={{ color:'#FDE68A' }}>ค้าง {unpaidCount} คน</span>}
+              </div>
+            </div>
+
+            {unpaidCount>0 && (
+              <button style={{ width:'100%', height:44, borderRadius:12, marginBottom:14, cursor:'pointer',
+                background:'rgba(6,199,85,0.1)', border:'1px solid rgba(6,199,85,0.3)',
+                color:'#059669', fontWeight:700, fontSize:13,
+                display:'flex', alignItems:'center', justifyContent:'center', gap:8 }}>
+                <Icon name="send" size={15} color="#059669" />ทวงผ่าน LINE OA ({unpaidCount} คน)
+              </button>
+            )}
+
+            {payPlayers.map(p => (
+              <Card key={p.id} style={{ marginBottom:8, padding:'10px 14px',
+                border:p.paid?`1px solid ${T.teal}33`:undefined }}>
+                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                  <Avatar initials={p.init} gradient={p.grad} size={36} />
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:13, fontWeight:600, color:T.textPrimary }}>{p.name}</div>
+                    <div style={{ fontSize:11, color:T.textSecondary }}>฿{COST} · ลูก {p.shuttles} ลูก</div>
+                  </div>
+                  {p.paid
+                    ? <div style={{ display:'flex', alignItems:'center', gap:4 }}>
+                        <Icon name="check" size={13} color={T.teal} strokeWidth={2.5} />
+                        <span style={{ fontSize:11, fontWeight:700, color:T.teal }}>จ่ายแล้ว</span>
+                      </div>
+                    : <button onClick={() => markPaid(p.id)}
+                        style={{ padding:'5px 12px', borderRadius:8, background:T.indigo, border:'none',
+                          color:'#fff', fontSize:11, fontWeight:700, cursor:'pointer' }}>รับเงิน</button>}
+                </div>
+              </Card>
+            ))}
+          </>
+        )}
+
+        {tab==='stats' && (
+          <>
+            <Card style={{ marginBottom:14 }}>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary, marginBottom:12 }}>
+                ELO หลังเซสชัน
+              </div>
+              {[...PL].sort((a,b)=>b.elo-a.elo).map((p,i) => {
+                const delta = p.wins > p.games/2 ? Math.round(Math.random()*12+3) : -Math.round(Math.random()*8+1);
+                return (
+                  <div key={p.id} style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
+                    <span style={{ fontFamily:'JetBrains Mono', fontSize:11, color:T.textMuted, width:18 }}>{i+1}</span>
+                    <Avatar initials={p.init} gradient={p.grad} size={32} />
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontSize:12, fontWeight:600, color:T.textPrimary }}>{p.name}</div>
+                      <div style={{ fontSize:10, color:T.textSecondary }}>{p.games} เกม · {p.wins} ชนะ</div>
+                    </div>
+                    <div style={{ textAlign:'right' }}>
+                      <div style={{ fontFamily:'JetBrains Mono', fontSize:13, fontWeight:700, color:T.textPrimary }}>{p.elo}</div>
+                      <div style={{ fontSize:10, fontWeight:600, color:delta>0?T.teal:T.danger }}>
+                        {delta>0?'+':''}{delta}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
+            {/* Shuttle usage */}
+            <Card>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary, marginBottom:12 }}>
+                ลูกขนไก่ที่ใช้
+              </div>
+              <div style={{ display:'flex', alignItems:'center', gap:16, marginBottom:10 }}>
+                <div style={{ textAlign:'center' }}>
+                  <div style={{ fontFamily:'Space Grotesk', fontSize:28, fontWeight:800, color:T.indigo }}>11</div>
+                  <div style={{ fontSize:10, color:T.textMuted }}>ใช้ไป</div>
+                </div>
+                <div style={{ flex:1, height:10, background:T.bgOverlay, borderRadius:9999, overflow:'hidden' }}>
+                  <div style={{ height:'100%', width:'91.7%', background:`linear-gradient(90deg,${T.indigo},${T.indigoGlow})`, borderRadius:9999 }}></div>
+                </div>
+                <div style={{ textAlign:'center' }}>
+                  <div style={{ fontFamily:'Space Grotesk', fontSize:28, fontWeight:800, color:T.textPrimary }}>12</div>
+                  <div style={{ fontSize:10, color:T.textMuted }}>เตรียมไว้</div>
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+                {[['ต้นทุนสนาม','฿800'],['ค่าลูกไก่','฿220'],['รวมต้นทุน','฿1,020'],['ต่อหัว','฿85']].map(([l,v])=>(
+                  <div key={l} style={{ background:T.bgOverlay, borderRadius:10, padding:'10px 12px' }}>
+                    <div style={{ fontSize:10, color:T.textMuted, marginBottom:3 }}>{l}</div>
+                    <div style={{ fontFamily:'Space Grotesk', fontSize:16, fontWeight:700, color:T.textPrimary }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: ROSTER
+══════════════════════════════════════════════════════ */
+const RosterScreen = () => {
+  const [players, setPlayers] = useState(PL);
+  const [filter, setFilter] = useState('all');
+  const checkIn = id => setPlayers(ps => ps.map(p => p.id===id ? {...p,status:'checkin'} : p));
+  const STATUS_CFG = {
+    booked:  { label:'ลงชื่อ',    variant:'blue'   },
+    checkin: { label:'เช็คอิน',   variant:'teal'   },
+    playing: { label:'เล่นอยู่',  variant:'sport'  },
+    noshow:  { label:'No-show',   variant:'danger' },
+  };
+  const cnt = k => k==='all' ? players.length : players.filter(p=>p.status===k).length;
+  const shown = filter==='all' ? players : players.filter(p=>p.status===filter);
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="ลงชื่อ & เช็คอิน" right={
+        <button style={{ width:36, height:36, borderRadius:10, background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+          <Icon name="send" size={15} color={T.indigo} />
+        </button>
+      } />
+      <div style={{ display:'flex', gap:6, padding:'0 16px 12px', flexShrink:0 }}>
+        {[['all',`ทั้งหมด (${cnt('all')})`],['checkin',`เช็คอิน (${cnt('checkin')})`],
+          ['booked',`รอ (${cnt('booked')})`],['noshow',`ไม่มา (${cnt('noshow')})`]].map(([id,label])=>(
+          <button key={id} onClick={()=>setFilter(id)}
+            style={{ padding:'6px 12px', borderRadius:9999, fontSize:11, fontWeight:600,
+              whiteSpace:'nowrap', cursor:'pointer', border:'none',
+              background:filter===id?T.indigo:T.bgOverlay, color:filter===id?'#fff':T.textSecondary }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div style={{ display:'flex', gap:8, padding:'0 16px 12px', flexShrink:0 }}>
+        {[[cnt('checkin'),'เช็คอิน',T.teal],[cnt('playing'),'เล่นอยู่',T.sport],
+          [cnt('booked'),'รอ',T.indigo],[cnt('noshow'),'ไม่มา',T.danger]].map(([n,l,c])=>(
+          <div key={l} style={{ flex:1, background:T.bgCard, border:`1px solid ${T.border}`, borderRadius:10, padding:'8px 0', textAlign:'center' }}>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:18, fontWeight:700, color:c }}>{n}</div>
+            <div style={{ fontSize:9, color:T.textMuted }}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 16px' }}>
+        {shown.map(p => {
+          const cfg = STATUS_CFG[p.status] || { label:p.status, variant:'gray' };
+          return (
+            <Card key={p.id} style={{ marginBottom:8, padding:'11px 14px' }}>
+              <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                <div style={{ position:'relative' }}>
+                  <Avatar initials={p.init} gradient={p.grad} size={42} />
+                  {(p.status==='checkin'||p.status==='playing') && (
+                    <div style={{ position:'absolute', bottom:1, right:1, width:11, height:11, borderRadius:'50%',
+                      background:p.status==='playing'?T.sport:T.teal, border:`2px solid ${T.bgCard}` }}></div>
+                  )}
+                </div>
+                <div style={{ flex:1, minWidth:0 }}>
+                  <div style={{ fontSize:13, fontWeight:700, color:T.textPrimary, marginBottom:2, display:'flex', alignItems:'center', gap:6 }}>
+                    {p.name}
+                    <span style={{ fontSize:9, fontWeight:700, padding:'2px 5px', borderRadius:4,
+                      background:T.sportAlpha, color:T.sport }}>{p.level}</span>
+                  </div>
+                  <div style={{ fontSize:11, color:T.textSecondary, fontFamily:'JetBrains Mono' }}>
+                    ELO {p.elo} · {p.pos==='D'?'Doubles':p.pos==='S'?'Singles':'Mixed'}
+                  </div>
+                </div>
+                <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:6 }}>
+                  <Badge label={cfg.label} variant={cfg.variant} />
+                  {p.status==='booked' && (
+                    <button onClick={()=>checkIn(p.id)}
+                      style={{ padding:'4px 10px', borderRadius:8, background:T.indigoAlpha,
+                        border:`1px solid ${T.indigoBorder}`, color:T.indigo, fontSize:10, fontWeight:600, cursor:'pointer' }}>
+                      เช็คอิน
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+        <Card style={{ padding:12, display:'flex', alignItems:'center', gap:10, marginTop:4 }}>
+          <Icon name="clock" size={15} color={T.warm} />
+          <span style={{ fontSize:12, color:T.textSecondary }}>
+            <strong style={{ color:T.warm }}>2 คน</strong> อยู่ใน Waitlist
+          </span>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: MATCH
+══════════════════════════════════════════════════════ */
+const MatchScreen = () => {
+  const [tab, setTab] = useState('suggest');
+  const [confirmed, setConfirmed] = useState([]);
+  const [showReason, setShowReason] = useState(null);
+  const ready = PL.filter(p=>p.status==='checkin');
+
+  const suggestions = [
+    { id:'m1', court:'คอร์ท 3', score:92,
+      players:[PL[0],PL[3],PL[1],PL[5]],
+      pros:['ELO ใกล้เคียงกัน (±60)','ยังไม่เคยจับคู่กันรอบนี้'],
+      cons:['สมชาย+กมล เคยเล่นคู่กัน 3 ครั้งแล้ว'] },
+    { id:'m2', court:'คอร์ท 1', score:74,
+      players:[PL[10],PL[5],PL[3],PL[0]],
+      pros:['Mixed — ได้ประสบการณ์ใหม่'],
+      cons:['ชาติชาย ELO ต่างกว่าคนอื่น 200+'] },
+  ];
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="จัดคู่ AI" right={
+        <div style={{ padding:'4px 10px', borderRadius:8, background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, color:T.indigo, fontSize:11, fontWeight:700,
+          display:'flex', alignItems:'center', gap:4, cursor:'pointer' }}>
+          <Icon name="refresh" size={12} color={T.indigo} />รีเฟรช
+        </div>
+      } />
+      <div style={{ padding:'0 16px 10px', flexShrink:0 }}>
+        <Card style={{ padding:'10px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+            <div style={{ display:'flex' }}>
+              {ready.slice(0,5).map((p,i)=>(
+                <div key={p.id} style={{ marginLeft:i?-8:0, zIndex:10-i }}>
+                  <Avatar initials={p.init} gradient={p.grad} size={28} />
+                </div>
+              ))}
+              {ready.length>5&&<div style={{ marginLeft:-8,width:28,height:28,borderRadius:'50%',background:T.bgOverlay,
+                display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,fontWeight:700,color:T.textMuted }}>+{ready.length-5}</div>}
+            </div>
+            <span style={{ fontSize:12, color:T.textSecondary }}><strong style={{ color:T.textPrimary }}>{ready.length} คน</strong> พร้อม</span>
+          </div>
+          <Badge label="1 คอร์ทว่าง" variant="teal" />
+        </Card>
+      </div>
+      <div style={{ display:'flex', margin:'0 16px 12px', background:T.bgOverlay, borderRadius:10, padding:3, flexShrink:0 }}>
+        {[['suggest','AI แนะนำ'],['queue','คิวแข่ง']].map(([id,label])=>(
+          <button key={id} onClick={()=>setTab(id)}
+            style={{ flex:1, height:32, borderRadius:8, border:'none', cursor:'pointer', fontSize:12, fontWeight:600,
+              background:tab===id?T.indigo:'transparent', color:tab===id?'#fff':T.textSecondary }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 16px' }}>
+        {tab==='suggest' && suggestions.map(sg => (
+          <Card key={sg.id} style={{ marginBottom:12,
+            border:confirmed.includes(sg.id)?`1px solid ${T.teal}33`:undefined }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12 }}>
+              <div style={{ display:'flex', gap:8 }}>
+                <Badge label={sg.court} variant="indigo" />
+                {confirmed.includes(sg.id) && <Badge label="ยืนยันแล้ว" variant="teal" />}
+              </div>
+              <div style={{ display:'flex', alignItems:'center', gap:4 }}>
+                <Icon name="zap" size={11} color={T.sport} />
+                <span style={{ fontFamily:'JetBrains Mono', fontSize:12, fontWeight:700, color:T.sport }}>{sg.score}</span>
+                <span style={{ fontSize:10, color:T.textMuted }}>/100</span>
+              </div>
+            </div>
+            <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
+              <div style={{ flex:1, display:'flex', gap:6 }}>
+                {sg.players.slice(0,2).map(p=>(
+                  <div key={p.id} style={{ flex:1, background:T.bgOverlay, borderRadius:10, padding:'8px 6px', textAlign:'center' }}>
+                    <Avatar initials={p.init} gradient={p.grad} size={30} />
+                    <div style={{ fontSize:10, color:T.textPrimary, marginTop:4, fontWeight:600 }}>{p.nick}</div>
+                    <div style={{ fontFamily:'JetBrains Mono', fontSize:9, color:T.textMuted }}>{p.elo}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:12, fontWeight:800, color:T.textMuted }}>VS</div>
+              <div style={{ flex:1, display:'flex', gap:6 }}>
+                {sg.players.slice(2,4).map(p=>(
+                  <div key={p.id} style={{ flex:1, background:T.bgOverlay, borderRadius:10, padding:'8px 6px', textAlign:'center' }}>
+                    <Avatar initials={p.init} gradient={p.grad} size={30} />
+                    <div style={{ fontSize:10, color:T.textPrimary, marginTop:4, fontWeight:600 }}>{p.nick}</div>
+                    <div style={{ fontFamily:'JetBrains Mono', fontSize:9, color:T.textMuted }}>{p.elo}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button onClick={()=>setShowReason(showReason===sg.id?null:sg.id)}
+              style={{ background:'none', border:'none', cursor:'pointer', fontSize:11, color:T.indigo,
+                display:'flex', alignItems:'center', gap:4, padding:0, marginBottom:showReason===sg.id?8:0 }}>
+              <Icon name="zap" size={11} color={T.indigo} />{showReason===sg.id?'ซ่อน':'ดูเหตุผล AI'}
+            </button>
+            {showReason===sg.id && (
+              <div style={{ background:T.bgOverlay, borderRadius:10, padding:10, marginBottom:10 }}>
+                {sg.pros.map((p,i)=><div key={i} style={{ fontSize:11, color:T.teal, marginBottom:3 }}>+ {p}</div>)}
+                {sg.cons.map((c,i)=><div key={i} style={{ fontSize:11, color:T.warm, marginBottom:3 }}>− {c}</div>)}
+              </div>
+            )}
+            {!confirmed.includes(sg.id) && (
+              <div style={{ display:'flex', gap:8, marginTop:10 }}>
+                <button style={{ flex:1, height:38, background:T.bgOverlay, border:`1px solid ${T.border}`,
+                  borderRadius:10, color:T.textSecondary, fontSize:12, fontWeight:600, cursor:'pointer' }}>
+                  สับเปลี่ยน
+                </button>
+                <button onClick={()=>setConfirmed(c=>[...c,sg.id])}
+                  style={{ flex:2, height:38, background:T.teal, border:'none', borderRadius:10,
+                    color:'#fff', fontSize:13, fontWeight:700, cursor:'pointer' }}>
+                  ยืนยันลงสนาม
+                </button>
+              </div>
+            )}
+          </Card>
+        ))}
+        {tab==='queue' && (
+          <Card>
+            <div style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 0' }}>
+              <div style={{ width:40, height:40, borderRadius:12, background:T.indigoAlpha,
+                display:'flex', alignItems:'center', justifyContent:'center' }}>
+                <Icon name="zap" size={18} color={T.indigo} />
+              </div>
+              <div>
+                <div style={{ fontSize:13, fontWeight:700, color:T.textPrimary }}>คอร์ท 2 · กำลังเล่น</div>
+                <div style={{ fontSize:11, color:T.textSecondary }}>ประยุทธ์ & สุรศักดิ์ vs ชาติชาย & อนันต์</div>
+              </div>
+              <Badge label="13 นาที" variant="sport" />
+            </div>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: COURTS
+══════════════════════════════════════════════════════ */
+const CourtsScreen = () => {
+  const resolve = ids => ids.map(id => id ? PL.find(p=>p.id===id)||null : null);
+  const [courts, setCourts] = useState(COURTS_INIT.map(c => ({ ...c, players:resolve(c.pIds) })));
+  const [endConfirm, setEndConfirm] = useState(null);
+  const statusOf = c => { const n=c.players.filter(Boolean).length; return n===0?'empty':n<4?'partial':'active'; };
+  const endGame = id => { setCourts(cs=>cs.map(c=>c.id===id?{...c,players:[],startTime:null,elapsed:0}:c)); setEndConfirm(null); };
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="สถานะสนาม" right={<span style={{ fontFamily:'JetBrains Mono', fontSize:11, color:T.textMuted }}>09:33</span>} />
+      <div style={{ display:'flex', gap:8, padding:'0 16px 12px', flexShrink:0 }}>
+        {[[courts.filter(c=>statusOf(c)==='active').length,'กำลังเล่น',T.indigo],
+          [courts.filter(c=>statusOf(c)==='partial').length,'ไม่ครบ',T.warm],
+          [courts.filter(c=>statusOf(c)==='empty').length,'ว่าง',T.teal],
+          [courts.length,'ทั้งหมด',T.textSecondary]].map(([n,l,c])=>(
+          <div key={l} style={{ flex:1, background:T.bgCard, border:`1px solid ${T.border}`, borderRadius:10, padding:'8px 0', textAlign:'center' }}>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:18, fontWeight:700, color:c }}>{n}</div>
+            <div style={{ fontSize:9, color:T.textMuted }}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 16px' }}>
+        {courts.map(court => {
+          const s = statusOf(court);
+          const color = s==='active'?T.indigo:s==='partial'?T.warm:T.teal;
+          const slots = [...court.players]; while(slots.length<4) slots.push(null);
+          return (
+            <Card key={court.id} style={{ marginBottom:12,
+              background:s==='active'?T.indigoAlpha:s==='partial'?T.warmAlpha:T.bgCard,
+              border:s==='active'?`1px solid ${T.indigoBorder}`:s==='partial'?`1px solid rgba(234,88,12,0.2)`:undefined }}>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12 }}>
+                <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                  <div style={{ width:38, height:38, borderRadius:12,
+                    background:s==='active'?T.indigoAlpha:s==='partial'?T.warmAlpha:T.bgOverlay,
+                    display:'flex', alignItems:'center', justifyContent:'center' }}>
+                    <Icon name="grid" size={17} color={color} />
+                  </div>
+                  <div>
+                    <div style={{ fontFamily:'Space Grotesk', fontSize:15, fontWeight:700, color:T.textPrimary }}>{court.label}</div>
+                    {s!=='empty'
+                      ? <div style={{ fontSize:11, color:T.textSecondary, fontFamily:'JetBrains Mono' }}>เริ่ม {court.startTime} · {court.elapsed} นาที</div>
+                      : <div style={{ fontSize:11, color:T.teal }}>ว่าง — พร้อมเล่น</div>}
+                  </div>
+                </div>
+                <Badge label={s==='active'?'กำลังเล่น':s==='partial'?'ไม่ครบ':'ว่าง'}
+                  variant={s==='active'?'live':s==='partial'?'amber':'teal'} />
+              </div>
+              <div style={{ background:'rgba(0,0,0,0.04)', borderRadius:12, padding:10, marginBottom:12 }}>
+                <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+                  {slots.map((p,idx)=>(
+                    <div key={idx} style={{ height:50, background:p?T.bgCard:'rgba(0,0,0,0.02)',
+                      border:`1px dashed ${p?'transparent':T.border}`,
+                      borderRadius:10, display:'flex', alignItems:'center', gap:8, padding:'0 10px' }}>
+                      {p ? (
+                        <><Avatar initials={p.init} gradient={p.grad} size={28} />
+                          <div>
+                            <div style={{ fontSize:11, fontWeight:700, color:T.textPrimary }}>{p.nick}</div>
+                            <div style={{ fontFamily:'JetBrains Mono', fontSize:9, color:T.textMuted }}>{p.elo}</div>
+                          </div></>
+                      ) : (
+                        <div style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
+                          <Icon name="plus" size={13} color={T.textMuted} />
+                          <span style={{ fontSize:11, color:T.textMuted }}>ว่าง</span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div style={{ height:2, margin:'8px 0', borderRadius:1,
+                  background:`linear-gradient(90deg,transparent,${color},transparent)`, opacity:0.3 }}></div>
+              </div>
+              {s!=='empty' ? (
+                <div style={{ display:'flex', gap:8 }}>
+                  <button style={{ flex:1, height:36, background:T.bgOverlay, border:`1px solid ${T.border}`,
+                    borderRadius:10, color:T.textSecondary, fontSize:12, fontWeight:600, cursor:'pointer',
+                    display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
+                    <Icon name="edit" size={13} />แก้ไขคู่
+                  </button>
+                  {endConfirm===court.id ? (
+                    <div style={{ flex:2, display:'flex', gap:6 }}>
+                      <button onClick={()=>setEndConfirm(null)}
+                        style={{ flex:1, height:36, background:T.bgOverlay, border:`1px solid ${T.border}`, borderRadius:10, color:T.textMuted, fontSize:11, cursor:'pointer' }}>ยกเลิก</button>
+                      <button onClick={()=>endGame(court.id)}
+                        style={{ flex:2, height:36, background:T.danger, border:'none', borderRadius:10, color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>ยืนยัน</button>
+                    </div>
+                  ) : (
+                    <button onClick={()=>setEndConfirm(court.id)}
+                      style={{ flex:2, height:36, background:T.dangerAlpha, border:`1px solid ${T.danger}33`,
+                        borderRadius:10, color:T.danger, fontSize:12, fontWeight:700, cursor:'pointer' }}>จบเกม</button>
+                  )}
+                </div>
+              ) : (
+                <button style={{ width:'100%', height:36, background:T.tealAlpha, border:`1px solid ${T.teal}33`,
+                  borderRadius:10, color:T.teal, fontSize:12, fontWeight:700, cursor:'pointer',
+                  display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
+                  <Icon name="plus" size={13} color={T.teal} />เพิ่มผู้เล่น
+                </button>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: PAYMENT
+══════════════════════════════════════════════════════ */
+const PaymentScreen = () => {
+  const COST = 120;
+  const [players, setPlayers] = useState(PL.map((p,i)=>({...p, shuttles:[1,0,2,1,0,2,1,0,1,0,2,1][i]||0})));
+  const [filter, setFilter] = useState('all');
+  const [showQR, setShowQR] = useState(false);
+  const [reminded, setReminded] = useState(false);
+  const markPaid = id => setPlayers(ps=>ps.map(p=>p.id===id?{...p,paid:true}:p));
+  const unpaid = players.filter(p=>!p.paid).length;
+  const paidAmt = players.filter(p=>p.paid).length*COST;
+  const totalAmt = players.length*COST;
+  const shown = filter==='all'?players:filter==='paid'?players.filter(p=>p.paid):players.filter(p=>!p.paid);
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="การเงิน" right={
+        <button onClick={()=>setShowQR(true)} style={{ width:36, height:36, borderRadius:10, background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+          <Icon name="qr" size={16} color={T.indigo} />
+        </button>
+      } />
+      <div style={{ margin:'0 16px 12px', background:`linear-gradient(135deg,${T.indigo},#818CF8)`,
+        borderRadius:18, padding:16, flexShrink:0, color:'#fff' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:10 }}>
+          <div>
+            <div style={{ fontSize:10, color:'rgba(255,255,255,0.65)', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:4 }}>ยอดรวม</div>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:26, fontWeight:800 }}>
+              ฿{paidAmt.toLocaleString()}
+              <span style={{ fontSize:14, color:'rgba(255,255,255,0.6)', fontWeight:500 }}> / ฿{totalAmt.toLocaleString()}</span>
+            </div>
+          </div>
+          <div style={{ textAlign:'right' }}>
+            <div style={{ fontSize:10, color:'rgba(255,255,255,0.65)', marginBottom:2 }}>ค้างชำระ</div>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:20, fontWeight:700, color:unpaid>0?'#FDE68A':'#A7F3D0' }}>{unpaid} คน</div>
+          </div>
+        </div>
+        <div style={{ height:6, background:'rgba(255,255,255,0.2)', borderRadius:9999, overflow:'hidden', marginBottom:6 }}>
+          <div style={{ height:'100%', width:`${(paidAmt/totalAmt)*100}%`, background:'#fff', borderRadius:9999, transition:'width 0.4s' }}></div>
+        </div>
+        <div style={{ display:'flex', justifyContent:'space-between', fontSize:11, color:'rgba(255,255,255,0.65)' }}>
+          <span>{players.filter(p=>p.paid).length} คน ชำระแล้ว</span>
+          <span>฿{COST}/คน</span>
+        </div>
+      </div>
+      {unpaid>0 && (
+        <div style={{ padding:'0 16px 10px', flexShrink:0 }}>
+          <button onClick={()=>setReminded(true)}
+            style={{ width:'100%', height:42, borderRadius:12, fontSize:13, fontWeight:700, cursor:'pointer',
+              display:'flex', alignItems:'center', justifyContent:'center', gap:8,
+              background:reminded?T.tealAlpha:'rgba(6,199,85,0.1)',
+              border:`1px solid ${reminded?T.teal:'rgba(5,150,105,0.3)'}`,
+              color:reminded?T.teal:'#059669' }}>
+            <Icon name={reminded?'check':'send'} size={15} color={reminded?T.teal:'#059669'} />
+            {reminded?`ส่ง LINE แล้ว`:`ทวงผ่าน LINE OA (${unpaid} คน)`}
+          </button>
+        </div>
+      )}
+      <div style={{ display:'flex', gap:6, padding:'0 16px 10px', flexShrink:0 }}>
+        {[['all','ทั้งหมด'],['unpaid','ค้างชำระ'],['paid','ชำระแล้ว']].map(([id,label])=>(
+          <button key={id} onClick={()=>setFilter(id)}
+            style={{ padding:'5px 14px', borderRadius:9999, fontSize:11, fontWeight:600, cursor:'pointer', border:'none',
+              background:filter===id?(id==='unpaid'?T.danger:id==='paid'?T.teal:T.indigo):T.bgOverlay,
+              color:filter===id?'#fff':T.textSecondary }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 16px' }}>
+        {shown.map(p=>(
+          <Card key={p.id} style={{ marginBottom:8, padding:'10px 14px',
+            border:p.paid?`1px solid ${T.teal}33`:undefined }}>
+            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+              <Avatar initials={p.init} gradient={p.grad} size={36} />
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:13, fontWeight:600, color:T.textPrimary }}>{p.name}</div>
+                <div style={{ fontSize:11, color:T.textSecondary }}>฿{COST} · ลูก {p.shuttles} ลูก</div>
+              </div>
+              {p.paid
+                ? <div style={{ display:'flex', alignItems:'center', gap:4 }}>
+                    <Icon name="check" size={13} color={T.teal} strokeWidth={2.5} />
+                    <span style={{ fontSize:11, fontWeight:700, color:T.teal }}>จ่ายแล้ว</span>
+                  </div>
+                : <button onClick={()=>markPaid(p.id)}
+                    style={{ padding:'5px 12px', borderRadius:8, background:T.indigo, border:'none',
+                      color:'#fff', fontSize:11, fontWeight:700, cursor:'pointer' }}>รับเงิน</button>}
+            </div>
+          </Card>
+        ))}
+      </div>
+      {showQR && (
+        <div style={{ position:'absolute', inset:0, background:'rgba(15,23,42,0.5)', zIndex:200,
+          display:'flex', alignItems:'center', justifyContent:'center', padding:24 }}>
+          <div style={{ background:T.bgSurface, borderRadius:24, padding:28, textAlign:'center', width:'100%',
+            boxShadow:'0 24px 64px rgba(15,23,42,0.15)' }}>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:18, fontWeight:700, color:T.textPrimary, marginBottom:4 }}>QR รับชำระ</div>
+            <div style={{ fontSize:12, color:T.textSecondary, marginBottom:20 }}>฿{COST} · Thunder Shuttle</div>
+            <div style={{ width:160, height:160, background:'#fff', borderRadius:16, margin:'0 auto 20px', padding:12,
+              border:`2px solid ${T.indigoBorder}` }}>
+              <svg width="136" height="136" viewBox="0 0 136 136">
+                {[[0,0],[84,0],[0,84]].map(([x,y],k)=>(
+                  <g key={k}><rect x={x} y={y} width={44} height={44} fill={T.indigo} rx="4"/>
+                    <rect x={x+6} y={y+6} width={32} height={32} fill="#fff" rx="2"/>
+                    <rect x={x+12} y={y+12} width={20} height={20} fill={T.indigo} rx="1"/></g>
+                ))}
+                <rect x="60" y="60" width="16" height="16" rx="4" fill={T.indigo}/>
+                {[48,56,64,72,80,88,96,104,112,120].map((x,xi)=>
+                  [48,56,64,72,80,88,96,104,112,120].map((y,yi)=>
+                    (xi*3+yi*7)%4===0&&!(x<56&&y<56)&&!(x>80&&y<56)&&!(x<56&&y>80)&&!(x>=64&&x<=76&&y>=64&&y<=76)?
+                    <rect key={`${x}${y}`} x={x} y={y} width={6} height={6} fill={T.indigo} rx="1" opacity="0.5"/>:null
+                  )
+                )}
+              </svg>
+            </div>
+            <button onClick={()=>setShowQR(false)}
+              style={{ width:'100%', height:46, background:T.bgOverlay, border:`1px solid ${T.border}`,
+                borderRadius:14, color:T.textSecondary, fontSize:14, fontWeight:600, cursor:'pointer' }}>ปิด</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   SCREEN: SESSIONS MANAGEMENT
+══════════════════════════════════════════════════════ */
+const DAYS_TH   = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+const DAYS_FULL = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์'];
+
+const SessionsScreen = ({ goBack }) => {
+  const [sessions, setSessions] = useState([
+    { id:1, name:'ก๊วนเสาร์เย็น',   day:6, startTime:'16:00', endTime:'24:00',
+      venue:'สนามลาดพร้าว', courts:4, cap:16, cost:120, active:true,  autoStart:true,  nextDate:'3 พ.ค.', registrants:9  },
+    { id:2, name:'ก๊วนอาทิตย์เช้า', day:0, startTime:'09:00', endTime:'12:00',
+      venue:'สนามลาดพร้าว', courts:4, cap:16, cost:120, active:true,  autoStart:true,  nextDate:'4 พ.ค.', registrants:12 },
+    { id:3, name:'ก๊วนพุธออฟฟิศ',   day:3, startTime:'18:30', endTime:'21:30',
+      venue:'Sport Complex รัชดา', courts:2, cap:8, cost:150, active:false, autoStart:false, nextDate:'7 พ.ค.', registrants:0  },
+  ]);
+  const [editId, setEditId] = useState(null);
+  const toggle = (id, key) => setSessions(ss=>ss.map(s=>s.id===id?{...s,[key]:!s[key]}:s));
+
+  return (
+    <div style={{ flex:1, display:'flex', flexDirection:'column', background:T.bgBase, minHeight:0 }}>
+      <StatusBar />
+      <TopBar title="จัดการ Sessions" onBack={goBack} right={
+        <button style={{ width:36, height:36, borderRadius:10, background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer' }}>
+          <Icon name="plus" size={16} color={T.indigo} />
+        </button>
+      } />
+      <div style={{ display:'flex', gap:8, padding:'0 16px 14px', flexShrink:0 }}>
+        {[[sessions.filter(s=>s.active).length,'ใช้งาน',T.indigo],
+          [sessions.filter(s=>s.autoStart).length,'Auto-start',T.teal],
+          [sessions.reduce((a,s)=>a+s.registrants,0),'ลงทะเบียน',T.sport]].map(([n,l,c])=>(
+          <div key={l} style={{ flex:1, background:T.bgCard, border:`1px solid ${T.border}`, borderRadius:10, padding:'8px 0', textAlign:'center' }}>
+            <div style={{ fontFamily:'Space Grotesk', fontSize:18, fontWeight:700, color:c }}>{n}</div>
+            <div style={{ fontSize:9, color:T.textMuted }}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex:1, overflowY:'auto', padding:'0 16px 16px' }}>
+        {sessions.map(s => (
+          <Card key={s.id} style={{ marginBottom:12, opacity:s.active?1:0.6,
+            border:s.active?`1px solid ${T.indigoBorder}`:undefined }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:12 }}>
+              <div>
+                <div style={{ fontFamily:'Space Grotesk', fontSize:15, fontWeight:700, color:T.textPrimary, marginBottom:6 }}>{s.name}</div>
+                <div style={{ display:'flex', gap:4 }}>
+                  {DAYS_TH.map((d,i)=>(
+                    <div key={i} style={{ width:22, height:22, borderRadius:6, fontSize:9, fontWeight:700,
+                      display:'flex', alignItems:'center', justifyContent:'center',
+                      background:i===s.day?T.indigoAlpha:'transparent',
+                      color:i===s.day?T.indigo:T.textMuted,
+                      border:i===s.day?`1px solid ${T.indigoBorder}`:'1px solid transparent' }}>{d}</div>
+                  ))}
+                </div>
+              </div>
+              <Badge label={s.active?'ใช้งาน':'หยุด'} variant={s.active?'indigo':'gray'} />
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6, marginBottom:12 }}>
+              {[[IC.clock,`${s.startTime} – ${s.endTime}`],[IC.location,s.venue],[IC.grid,`${s.courts} คอร์ท · ${s.cap} คน`],[IC.dollar,`฿${s.cost}/คน`]].map(([icon,text],i)=>(
+                <div key={i} style={{ display:'flex', alignItems:'center', gap:6, fontSize:11, color:T.textSecondary }}>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={T.textMuted} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+                  {text}
+                </div>
+              ))}
+            </div>
+            <div style={{ background:T.indigoAlpha, border:`1px solid ${T.indigoBorder}`,
+              borderRadius:10, padding:'8px 12px', marginBottom:12,
+              display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+              <div>
+                <div style={{ fontSize:9, color:T.indigo, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:2 }}>ครั้งถัดไป</div>
+                <div style={{ fontSize:12, fontWeight:600, color:T.textPrimary }}>{DAYS_FULL[s.day]} {s.nextDate} · {s.startTime}</div>
+              </div>
+              <div style={{ textAlign:'right' }}>
+                <div style={{ fontSize:9, color:T.textMuted, marginBottom:2 }}>ลงทะเบียน</div>
+                <div style={{ fontFamily:'Space Grotesk', fontSize:16, fontWeight:700, color:T.indigo }}>
+                  {s.registrants}<span style={{ fontSize:11, color:T.textMuted }}>/{s.cap}</span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display:'flex', gap:8, marginBottom:10 }}>
+              {[['ใช้งาน','active',T.indigo],['Auto-start','autoStart',T.teal]].map(([label,key,color])=>(
+                <div key={key} style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'space-between',
+                  background:T.bgOverlay, borderRadius:10, padding:'8px 12px' }}>
+                  <span style={{ fontSize:11, color:T.textSecondary }}>{label}</span>
+                  <div onClick={()=>toggle(s.id,key)}
+                    style={{ width:36, height:20, borderRadius:10, cursor:'pointer', position:'relative', transition:'all 0.2s',
+                      background:s[key]?color:'rgba(148,163,184,0.3)' }}>
+                    <div style={{ position:'absolute', top:2, transition:'all 0.2s',
+                      left:s[key]?18:2, width:16, height:16, borderRadius:'50%', background:'#fff',
+                      boxShadow:'0 1px 3px rgba(0,0,0,0.2)' }}></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display:'flex', gap:8 }}>
+              <button onClick={()=>setEditId(s.id)}
+                style={{ flex:1, height:36, background:T.bgOverlay, border:`1px solid ${T.border}`,
+                  borderRadius:10, color:T.textSecondary, fontSize:12, fontWeight:600, cursor:'pointer',
+                  display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
+                <Icon name="edit" size={13} />แก้ไข
+              </button>
+              <button style={{ flex:1, height:36, background:'rgba(5,150,105,0.1)', border:'1px solid rgba(5,150,105,0.25)',
+                borderRadius:10, color:'#059669', fontSize:12, fontWeight:600, cursor:'pointer',
+                display:'flex', alignItems:'center', justifyContent:'center', gap:5 }}>
+                <Icon name="send" size={13} color="#059669" />แจ้งเตือน
+              </button>
+            </div>
+          </Card>
+        ))}
+        <Card style={{ padding:14, display:'flex', gap:12 }}>
+          <div style={{ width:32, height:32, borderRadius:8, background:T.tealAlpha,
+            display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+            <Icon name="zap" size={15} color={T.teal} />
+          </div>
+          <div>
+            <div style={{ fontSize:12, fontWeight:700, color:T.teal, marginBottom:4 }}>Auto-start คืออะไร?</div>
+            <div style={{ fontSize:11, color:T.textSecondary, lineHeight:1.7 }}>
+              เมื่อถึงเวลาเริ่ม ระบบจะ activate เซสชัน ส่ง LINE OA แจ้งผู้ลงทะเบียน และเปิด check-in อัตโนมัติ
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Edit sheet */}
+      {editId && (() => {
+        const s = sessions.find(x=>x.id===editId);
+        if (!s) return null;
+        return (
+          <div style={{ position:'absolute', inset:0, background:'rgba(15,23,42,0.5)', zIndex:200, display:'flex', alignItems:'flex-end' }}>
+            <div style={{ width:'100%', background:T.bgSurface, borderRadius:'20px 20px 0 0', padding:'20px 20px 36px' }}>
+              <div style={{ height:4, width:40, background:T.borderStrong, borderRadius:2, margin:'0 auto 16px' }}></div>
+              <div style={{ fontFamily:'Space Grotesk', fontSize:16, fontWeight:700, color:T.textPrimary, marginBottom:14 }}>แก้ไข Session</div>
+              <div style={{ fontSize:10, fontWeight:600, color:T.textSecondary, textTransform:'uppercase', letterSpacing:'0.07em', marginBottom:8 }}>วันประจำสัปดาห์</div>
+              <div style={{ display:'flex', gap:6, marginBottom:16 }}>
+                {DAYS_TH.map((d,i)=>(
+                  <button key={i} onClick={()=>setSessions(ss=>ss.map(x=>x.id===editId?{...x,day:i}:x))}
+                    style={{ flex:1, height:38, borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer',
+                      background:i===s.day?T.indigoAlpha:'transparent',
+                      border:`1px solid ${i===s.day?T.indigoBorder:T.border}`,
+                      color:i===s.day?T.indigo:T.textMuted }}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:16 }}>
+                {[['เวลาเริ่ม','startTime'],['สิ้นสุด','endTime']].map(([label,key])=>(
+                  <div key={key}>
+                    <div style={{ fontSize:10, fontWeight:600, color:T.textSecondary, textTransform:'uppercase', letterSpacing:'0.07em', marginBottom:6 }}>{label}</div>
+                    <input value={s[key]} onChange={e=>setSessions(ss=>ss.map(x=>x.id===editId?{...x,[key]:e.target.value}:x))}
+                      style={{ width:'100%', height:42, background:T.bgInput, border:`1px solid ${T.border}`, borderRadius:10,
+                        padding:'0 12px', color:T.textPrimary, fontFamily:'Plus Jakarta Sans', fontSize:14, outline:'none' }} />
+                  </div>
+                ))}
+              </div>
+              <div style={{ display:'flex', gap:10 }}>
+                <button onClick={()=>setEditId(null)}
+                  style={{ flex:1, height:46, background:T.bgOverlay, border:`1px solid ${T.border}`,
+                    borderRadius:12, color:T.textSecondary, fontWeight:600, cursor:'pointer', fontSize:14 }}>ยกเลิก</button>
+                <button onClick={()=>setEditId(null)}
+                  style={{ flex:2, height:46, background:T.indigo, border:'none', borderRadius:12,
+                    color:'#fff', fontWeight:700, cursor:'pointer', fontSize:14,
+                    boxShadow:`0 4px 16px ${T.indigoAlpha}` }}>บันทึก</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   TWEAKS PANEL
+══════════════════════════════════════════════════════ */
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "light",
+  "startTab": "presession",
+  "startScreen": "main"
+}/*EDITMODE-END*/;
+
+const TweaksPanel = ({ visible, onClose, theme, setTheme }) => {
+  const [vals, setVals] = useState(TWEAK_DEFAULTS);
+  if (!visible) return null;
+  const set = (k,v) => {
+    setVals(p=>({...p,[k]:v}));
+    window.parent.postMessage({ type:'__edit_mode_set_keys', edits:{[k]:v} }, '*');
+  };
+  return (
+    <div style={{ position:'fixed', bottom:24, right:24, width:264, zIndex:9999,
+      background: theme==='light' ? '#fff' : DARK.bgElevated,
+      border:`1px solid ${theme==='light'?LIGHT.borderStrong:DARK.borderStrong}`,
+      borderRadius:18, padding:20, boxShadow:'0 8px 40px rgba(15,23,42,0.15)' }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16 }}>
+        <span style={{ fontFamily:'Space Grotesk', fontSize:13, fontWeight:700, color:T.textPrimary }}>Tweaks</span>
+        <button onClick={onClose} style={{ background:'none', border:'none', cursor:'pointer', color:T.textMuted, fontSize:16, lineHeight:1 }}>✕</button>
+      </div>
+      {/* Theme */}
+      <div style={{ fontSize:10, fontWeight:600, color:T.textSecondary, textTransform:'uppercase', letterSpacing:'0.07em', marginBottom:8 }}>Theme</div>
+      <div style={{ display:'flex', gap:8, marginBottom:14 }}>
+        {[['light','☀️ Light'],['dark','🌙 Dark']].map(([id,label])=>(
+          <button key={id} onClick={() => { setTheme(id); set('theme',id); }}
+            style={{ flex:1, height:36, borderRadius:10, fontSize:12, fontWeight:600, cursor:'pointer',
+              background:theme===id?T.indigoAlpha:T.bgOverlay,
+              border:`1px solid ${theme===id?T.indigoBorder:T.border}`,
+              color:theme===id?T.indigo:T.textSecondary }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* Start screen */}
+      <div style={{ fontSize:10, fontWeight:600, color:T.textSecondary, textTransform:'uppercase', letterSpacing:'0.07em', marginBottom:8 }}>Start screen</div>
+      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:6 }}>
+        {[['presession','Pre-session'],['dashboard','Live'],['sessions','Sessions'],['qrlink','QR Link'],['postsession','Post'],['roster','ลงชื่อ']].map(([id,label])=>(
+          <button key={id} onClick={()=>set('startTab',id)}
+            style={{ height:30, borderRadius:8, fontSize:10, fontWeight:600, cursor:'pointer', border:'none',
+              background:vals.startTab===id?T.indigo:T.bgOverlay,
+              color:vals.startTab===id?'#fff':T.textSecondary }}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* ══════════════════════════════════════════════════════
+   ROOT APP
+══════════════════════════════════════════════════════ */
+const App = () => {
+  const [theme, setTheme] = useState('light');
+  const [screen, setScreen] = useState('main');
+  const [tab, setTab]       = useState('presession');
+  const [tweaksOpen, setTweaksOpen] = useState(false);
+
+  // Apply theme
+  useEffect(() => {
+    T = theme === 'dark' ? DARK : LIGHT;
+    document.body.className = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const h = e => {
+      if (e.data?.type==='__activate_edit_mode')   setTweaksOpen(true);
+      if (e.data?.type==='__deactivate_edit_mode') setTweaksOpen(false);
+    };
+    window.addEventListener('message', h);
+    window.parent.postMessage({ type:'__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', h);
+  }, []);
+
+  const goTab = t => { setTab(t); setScreen('main'); };
+
+  const renderScreen = () => {
+    switch(tab) {
+      case 'dashboard':   return <DashboardScreen goTab={goTab} />;
+      case 'presession':  return <PreSessionScreen goTab={goTab} />;
+      case 'qrlink':      return <QRLinkScreen goBack={() => setTab('dashboard')} />;
+      case 'postsession': return <PostSessionScreen goBack={() => setTab('dashboard')} goTab={goTab} />;
+      case 'sessions':    return <SessionsScreen goBack={() => setTab('dashboard')} />;
+      case 'roster':      return <RosterScreen />;
+      case 'match':       return <MatchScreen />;
+      case 'courts':      return <CourtsScreen />;
+      case 'payment':     return <PaymentScreen />;
+      default: return null;
+    }
+  };
+
+  const navItems = [
+    ['login',       'เข้าสู่ระบบ',         screen==='login'],
+    null, // separator
+    ['presession',  'Pre-session (ยังไม่เริ่ม)', screen==='main'&&tab==='presession'],
+    ['dashboard',   'Live session',         screen==='main'&&tab==='dashboard'],
+    ['postsession', 'Post-session สรุป',    screen==='main'&&tab==='postsession'],
+    null,
+    ['sessions',    'จัดการ Sessions',      screen==='main'&&tab==='sessions'],
+    ['qrlink',      'QR ลงทะเบียน',        screen==='main'&&tab==='qrlink'],
+    null,
+    ['roster',      'ลงชื่อ / เช็คอิน',    screen==='main'&&tab==='roster'],
+    ['match',       'จัดคู่ AI',            screen==='main'&&tab==='match'],
+    ['courts',      'สถานะสนาม',            screen==='main'&&tab==='courts'],
+    ['payment',     'การเงิน',              screen==='main'&&tab==='payment'],
+  ];
+
+  const sideTextColor = theme==='dark' ? '#F0F4FF' : '#0F172A';
+  const sideBg = theme==='dark' ? '#06070F' : '#E8EDF5';
+
+  return (
+    <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'center',
+      minHeight:'100vh', padding:'32px 24px', gap:0, transition:'background 0.4s' }}>
+
+      {/* Phone shell */}
+      <div style={{ width:375, height:812, background:T.bgBase, borderRadius:44,
+        overflow:'hidden', position:'relative', flexShrink:0,
+        boxShadow:T.shadowPhone, display:'flex', flexDirection:'column',
+        border:`1px solid ${T.phoneBorder}` }}>
+        {/* Notch */}
+        <div style={{ position:'absolute', top:0, left:'50%', transform:'translateX(-50%)',
+          width:126, height:34, background:'#000', borderRadius:'0 0 22px 22px', zIndex:200 }}></div>
+
+        {screen==='login' && <LoginScreen onLogin={()=>{ setScreen('main'); setTab('dashboard'); }} />}
+        {screen==='main' && (
+          <>
+            <div className="fu" key={tab} style={{ flex:1, minHeight:0, display:'flex', flexDirection:'column' }}>
+              {renderScreen()}
+            </div>
+            {!['qrlink','postsession','sessions'].includes(tab) && <BottomNav active={tab} onTab={goTab} />}
+          </>
+        )}
+      </div>
+
+      {/* Side nav */}
+      <div style={{ marginLeft:48, display:'flex', flexDirection:'column', minWidth:200, paddingTop:8 }}>
+        <div style={{ fontFamily:'Space Grotesk', fontSize:10, fontWeight:700, color:T.indigo,
+          letterSpacing:'0.18em', textTransform:'uppercase', marginBottom:3 }}>TEAM8 FOR</div>
+        <div style={{ fontFamily:'Space Grotesk', fontSize:26, fontWeight:800, color:sideTextColor,
+          letterSpacing:'-0.03em', marginBottom:6 }}>Manager</div>
+        {/* Theme toggle */}
+        <button onClick={() => setTheme(t => t==='light'?'dark':'light')}
+          style={{ display:'flex', alignItems:'center', gap:7, padding:'5px 10px', borderRadius:8, cursor:'pointer',
+            background:theme==='dark'?'rgba(255,255,255,0.08)':'rgba(15,23,42,0.06)',
+            border:`1px solid ${T.border}`, color:T.textSecondary, fontSize:11, fontWeight:600, marginBottom:16, width:'fit-content' }}>
+          <Icon name={theme==='dark'?'sun':'moon'} size={13} color={T.textSecondary} />
+          {theme==='dark'?'Light mode':'Dark mode'}
+        </button>
+
+        <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
+          {navItems.map((item, i) => {
+            if (item===null) return <div key={i} style={{ height:8 }}></div>;
+            const [id, label, active] = item;
+            return (
+              <button key={id} onClick={()=>id==='login'?setScreen('login'):goTab(id)}
+                style={{ padding:'7px 12px', borderRadius:10, textAlign:'left', cursor:'pointer', border:'none',
+                  background:active?T.indigoAlpha:'transparent',
+                  color:active?T.indigo:T.textMuted, fontSize:11, fontWeight:active?700:400, transition:'all 0.15s',
+                  outline:active?`1px solid ${T.indigoBorder}`:'none' }}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ marginTop:16, padding:'10px 12px', background:T.indigoAlpha,
+          border:`1px solid ${T.indigoBorder}`, borderRadius:12 }}>
+          <div style={{ fontSize:9, fontWeight:700, color:T.indigo, letterSpacing:'0.07em', marginBottom:6, textTransform:'uppercase' }}>NEW IN V2</div>
+          {['Light + Dark theme','QR / Link ลงทะเบียน','Post-session สรุปผล','ELO อัพเดทอัตโนมัติ','Recurring + Auto-start'].map((f,i) => (
+            <div key={i} style={{ display:'flex', alignItems:'center', gap:6, marginBottom:4 }}>
+              <div style={{ width:4, height:4, borderRadius:'50%', background:T.indigo, flexShrink:0 }}></div>
+              <span style={{ fontSize:10, color:T.textSecondary }}>{f}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <TweaksPanel visible={tweaksOpen} onClose={() => {
+        setTweaksOpen(false);
+        window.parent.postMessage({ type:'__edit_mode_dismissed' }, '*');
+      }} theme={theme} setTheme={setTheme} />
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
